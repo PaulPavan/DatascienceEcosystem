@@ -40,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
 
     out = args.out or (config.POSTERS_DIR / f"{entry.date.isoformat()}.png")
     result = render(entry, out)
-    print(f"Rendered {entry.layout_key} poster for {entry.date} -> {result}")
+    print(f"Rendered {entry.theme} ({entry.type}) poster for {entry.date} -> {result}")
     return 0
 
 

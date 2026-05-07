@@ -1,7 +1,10 @@
-# Prayer Poster Automation
+# Friday Fellowship Poster Automation
 
-Generates the weekly prayer-gathering poster every Wednesday evening from a
-schedule in `data/schedule.xlsx` and commits the PNG to `posters/`.
+Generates the weekly **Friday Fellowship** poster (Telugu Fellowship of Tampa)
+every Wednesday evening from a schedule in `data/schedule.xlsx` and commits the
+PNG to `posters/`. Designer-supplied seasonal templates carry the title art
+and branding; the script overlays only the dynamic fields (verse, date, time,
+speaker, host, address, footer).
 
 ## Quick start
 
@@ -9,7 +12,7 @@ schedule in `data/schedule.xlsx` and commits the PNG to `posters/`.
 cd prayer-poster
 pip install -r requirements.txt
 
-# One-time: create sample schedule + placeholder templates so the pipeline runs
+# One-time: create a sample schedule.xlsx and placeholder themed templates
 python scripts/bootstrap_samples.py
 
 # Render the next upcoming Friday
@@ -19,63 +22,72 @@ python -m src.main
 python -m src.main --date 2026-04-24
 ```
 
-Output lands in `posters/YYYY-MM-DD.png` (1080x1350, WhatsApp-friendly).
+Output: `posters/YYYY-MM-DD.png` (1080×1350, WhatsApp-friendly).
 
-## Replacing the placeholders with real assets
+## Replacing placeholders with real assets
 
-1. **Templates** — Drop the real backgrounds in `templates/` with these exact filenames:
-   - `central_regular.png` — central venue, regular pastor (name only)
-   - `central_guest.png` — central venue, guest speaker (photo region)
-   - `home_regular.png` — home fellowship, regular pastor
-   - `home_guest.png` — home fellowship, guest speaker
-   - Canvas: **1080 x 1350** (portrait, WhatsApp-friendly).
-2. **Fonts** — Drop the TTFs used in the original posters into `fonts/`. Update
-   `DEFAULT_FONT` / `DEFAULT_FONT_REGULAR` in `src/config.py` if names differ.
-3. **Coordinates** — Tweak `LAYOUTS` in `src/config.py` so text lands in the
-   right regions on your templates.
-4. **Speaker photos** — JPG per guest, saved as `speakers/<filename>`. Put the
-   same filename in the `speaker_photo` column of the Excel.
-5. **Schedule** — Fill `data/schedule.xlsx` with one row per Friday (see schema
-   below).
+1. **Templates** — Replace `templates/{theme}.png` with real branded backgrounds.
+   Each must be **1080×1350** with the title ("Friday Fellowship"), brand logo,
+   "Faith | Love | Serve", and any decorative elements baked in.
+   Default themes: `default`, `autumn`, `christmas`, `winter`. Add more by:
+   - dropping `templates/<new_theme>.png`
+   - adding a `<new_theme>` entry to `LAYOUTS` in `src/config.py`
+2. **Fonts** — Drop the TTFs you use (Inter / brand font) into `fonts/` and
+   update `FONT_BOLD` / `FONT_REGULAR` / `FONT_ITALIC` in `src/config.py`.
+3. **Coordinates** — Tweak each theme's xy/size/color in `src/config.py` so
+   text lands where the template's empty regions are.
+4. **Verses** — Edit `data/verses.json`. The renderer rotates them weekly so
+   each Friday gets a stable, repeatable verse.
+5. **Schedule** — Fill `data/schedule.xlsx`.
 
 ## Excel schema (`data/schedule.xlsx`)
 
-| Column | Required | Values |
+| Column | Required | Notes |
 |---|---|---|
 | `date` | yes | Friday date |
-| `type` | yes | `central` or `home` |
-| `speaker_name` | yes | Pastor / speaker name shown on poster |
-| `speaker_kind` | yes | `regular` or `guest` |
-| `speaker_photo` | if guest | filename inside `speakers/` |
-| `venue_name` | yes | e.g. "Main Hall" or "Kumar Family" |
-| `address` | yes | Full address for the poster |
-| `notes` | no | Free text, not shown on poster |
+| `type` | yes | `central` (Bethel of Brandon) or `home` |
+| `theme` | yes | `default`, `autumn`, `christmas`, `winter`, ... |
+| `time` | yes | e.g. `6:45 PM` |
+| `address` | yes | Full address |
+| `speaker_name` | optional | Pastor / guest speaker name (text only, no photo) |
+| `host_name` | optional | For home fellowships, e.g. "Vishal and Prathyusha's Home" |
+| `venue_name` | optional | Defaults to "Bethel of Brandon" for central, blank for home |
+| `footer_text` | optional | e.g. `Potluck Follows`, `Thanksgiving Potluck follows` |
+| `verse_index` | optional | Force a specific verse (0-based index into `verses.json`) |
+| `notes` | optional | Free text, not rendered |
+
+## Verses (`data/verses.json`)
+
+Array of `{verse, reference}` objects. The renderer picks one deterministically
+per Friday; the same date always yields the same verse. Override per-row via
+the Excel `verse_index` column.
 
 ## Automation
 
 `.github/workflows/weekly-poster.yml` runs every **Wednesday 11:30 UTC
-(= 17:00 IST)** and commits the generated PNG. Adjust the cron in the workflow
-if your timezone differs. You can also trigger it manually via the Actions tab
-("Run workflow") and optionally pass a date override.
+(= Wed 17:00 IST)** and commits the generated PNG. Adjust the cron in the
+workflow if your timezone differs. Manual trigger: Actions → "Weekly Prayer
+Poster" → Run workflow (optional date override).
 
 ## Tests
 
 ```bash
 cd prayer-poster
 pip install -r requirements.txt pytest
-PYTHONPATH=. pytest
+PYTHONPATH=. python -m pytest -q
 ```
 
 ## Layout
 
 ```
 prayer-poster/
-├── data/schedule.xlsx
-├── templates/*.png
-├── speakers/*.jpg
+├── data/
+│   ├── schedule.xlsx
+│   └── verses.json
+├── templates/{default,autumn,christmas,winter}.png
 ├── fonts/*.ttf
-├── posters/YYYY-MM-DD.png   # generated
-├── src/{config,schedule,render,main}.py
+├── posters/YYYY-MM-DD.png   # generated, committed by Actions
+├── src/{config,schedule,verses,render,main}.py
 ├── scripts/bootstrap_samples.py
 └── tests/test_*.py
 ```

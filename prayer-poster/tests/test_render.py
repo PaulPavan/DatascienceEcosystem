@@ -13,24 +13,20 @@ def _fake_template(path: Path, size=(1080, 1350)) -> None:
     Image.new("RGB", size, (20, 40, 80)).save(path)
 
 
-def _fake_photo(path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", (600, 600), (180, 180, 180)).save(path, format="JPEG")
-
-
-def test_render_regular(tmp_path, monkeypatch):
+def test_render_central(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "TEMPLATES_DIR", tmp_path / "templates")
-    monkeypatch.setattr(config, "SPEAKERS_DIR", tmp_path / "speakers")
-    _fake_template(config.TEMPLATES_DIR / "central_regular.png")
+    monkeypatch.setattr(config, "VERSES_FILE", tmp_path / "verses.json")
+    _fake_template(config.TEMPLATES_DIR / "default.png")
 
     entry = ScheduleEntry(
         date=date(2026, 4, 24),
         type="central",
-        speaker_name="Pr. John",
-        speaker_kind="regular",
-        speaker_photo=None,
-        venue_name="Main Hall",
-        address="12 Church St, City",
+        theme="default",
+        time="6:45 PM",
+        address="2106 Lithia Pinecrest Rd, Valrico FL",
+        speaker_name="Pr. Maniram",
+        venue_name="Bethel of Brandon",
+        footer_text="Potluck Follows",
     )
     out = tmp_path / "out.png"
     render(entry, out)
@@ -39,21 +35,38 @@ def test_render_regular(tmp_path, monkeypatch):
         assert img.size == config.CANVAS_SIZE
 
 
-def test_render_guest_requires_photo(tmp_path, monkeypatch):
+def test_render_home_without_speaker(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "TEMPLATES_DIR", tmp_path / "templates")
-    monkeypatch.setattr(config, "SPEAKERS_DIR", tmp_path / "speakers")
-    _fake_template(config.TEMPLATES_DIR / "home_guest.png")
-    _fake_photo(config.SPEAKERS_DIR / "ravi.jpg")
+    monkeypatch.setattr(config, "VERSES_FILE", tmp_path / "verses.json")
+    _fake_template(config.TEMPLATES_DIR / "default.png")
 
     entry = ScheduleEntry(
         date=date(2026, 5, 1),
         type="home",
-        speaker_name="Bro. Ravi",
-        speaker_kind="guest",
-        speaker_photo="ravi.jpg",
-        venue_name="Kumar Family",
-        address="22 Park Rd",
+        theme="default",
+        time="6:45 PM",
+        address="11614 Winterset Cove Dr, Riverview",
+        host_name="Vishal and Prathyusha's Home",
+        footer_text="Potluck Follows",
     )
-    out = tmp_path / "guest.png"
+    out = tmp_path / "home.png"
     render(entry, out)
     assert out.exists()
+
+
+def test_render_unknown_theme_raises(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "TEMPLATES_DIR", tmp_path / "templates")
+    monkeypatch.setattr(config, "VERSES_FILE", tmp_path / "verses.json")
+
+    entry = ScheduleEntry(
+        date=date(2026, 4, 24),
+        type="central",
+        theme="nonexistent",
+        time="6:45 PM",
+        address="x",
+    )
+    try:
+        render(entry, tmp_path / "out.png")
+    except ValueError:
+        return
+    raise AssertionError("expected ValueError for unknown theme")

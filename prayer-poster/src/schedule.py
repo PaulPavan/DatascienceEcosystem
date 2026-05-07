@@ -7,33 +7,24 @@ from pathlib import Path
 
 import pandas as pd
 
-REQUIRED_COLUMNS = [
-    "date",
-    "type",
-    "speaker_name",
-    "speaker_kind",
-    "speaker_photo",
-    "venue_name",
-    "address",
-]
+REQUIRED_COLUMNS = ["date", "type", "theme", "time", "address"]
+OPTIONAL_COLUMNS = ["speaker_name", "host_name", "venue_name", "footer_text", "verse_index", "notes"]
 VALID_TYPE = {"central", "home"}
-VALID_KIND = {"regular", "guest"}
 
 
 @dataclass
 class ScheduleEntry:
     date: date
     type: str
-    speaker_name: str
-    speaker_kind: str
-    speaker_photo: str | None
-    venue_name: str
+    theme: str
+    time: str
     address: str
+    speaker_name: str = ""
+    host_name: str = ""
+    venue_name: str = ""
+    footer_text: str = ""
+    verse_index: int | None = None
     notes: str = ""
-
-    @property
-    def layout_key(self) -> str:
-        return f"{self.type}_{self.speaker_kind}"
 
 
 def _next_friday(today: date) -> date:
@@ -57,6 +48,15 @@ def _clean(value) -> str:
     return str(value).strip()
 
 
+def _coerce_optional_int(value) -> int | None:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    s = str(value).strip()
+    if not s:
+        return None
+    return int(float(s))
+
+
 def load_schedule(path: Path) -> list[ScheduleEntry]:
     df = pd.read_excel(path)
     missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
@@ -66,20 +66,20 @@ def load_schedule(path: Path) -> list[ScheduleEntry]:
     entries: list[ScheduleEntry] = []
     for _, row in df.iterrows():
         type_ = _clean(row["type"]).lower()
-        kind = _clean(row["speaker_kind"]).lower()
         if type_ not in VALID_TYPE:
             raise ValueError(f"Row {row['date']}: type must be one of {VALID_TYPE}, got {type_!r}")
-        if kind not in VALID_KIND:
-            raise ValueError(f"Row {row['date']}: speaker_kind must be one of {VALID_KIND}, got {kind!r}")
         entries.append(
             ScheduleEntry(
                 date=_coerce_date(row["date"]),
                 type=type_,
-                speaker_name=_clean(row["speaker_name"]),
-                speaker_kind=kind,
-                speaker_photo=_clean(row["speaker_photo"]) or None,
-                venue_name=_clean(row["venue_name"]),
+                theme=_clean(row["theme"]).lower() or "default",
+                time=_clean(row["time"]),
                 address=_clean(row["address"]),
+                speaker_name=_clean(row.get("speaker_name", "")),
+                host_name=_clean(row.get("host_name", "")),
+                venue_name=_clean(row.get("venue_name", "")),
+                footer_text=_clean(row.get("footer_text", "")),
+                verse_index=_coerce_optional_int(row.get("verse_index")),
                 notes=_clean(row.get("notes", "")),
             )
         )

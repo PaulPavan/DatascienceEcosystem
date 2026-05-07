@@ -1,7 +1,7 @@
-"""Create a sample schedule.xlsx + placeholder templates + a dummy speaker photo.
+"""Create a sample schedule.xlsx + placeholder themed templates so the pipeline
+runs end-to-end before the designer drops in real branded backgrounds.
 
-Run once when the user hasn't yet provided real assets, so the pipeline is
-runnable end-to-end. Safe to re-run; it skips files that already exist.
+Safe to re-run; existing files are skipped.
 """
 from __future__ import annotations
 
@@ -15,6 +15,14 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from src import config  # noqa: E402
+
+# Title art that real templates will replace; placeholder shows where it goes.
+THEME_PLACEHOLDERS = {
+    "default":   {"bg": (245, 245, 250), "fg": "#1F3A6B", "label": "FRIDAY FELLOWSHIP"},
+    "autumn":    {"bg": (160, 82, 30),   "fg": "#FFE0B2", "label": "FRIDAY FELLOWSHIP"},
+    "christmas": {"bg": (16, 38, 60),    "fg": "#1B7F3F", "label": "Friday Fellowship"},
+    "winter":    {"bg": (15, 24, 50),    "fg": "#FFB74D", "label": "Friday Fellowship"},
+}
 
 
 def _fridays_starting(start: date, n: int) -> list[date]:
@@ -33,24 +41,27 @@ def make_sample_schedule(path: Path) -> None:
         [
             "date",
             "type",
+            "theme",
+            "time",
             "speaker_name",
-            "speaker_kind",
-            "speaker_photo",
+            "host_name",
             "venue_name",
             "address",
+            "footer_text",
+            "verse_index",
             "notes",
         ]
     )
     fridays = _fridays_starting(date.today(), 8)
     rows = [
-        (fridays[0], "central", "Pr. John", "regular", "", "Main Hall", "12 Church St, City", ""),
-        (fridays[1], "central", "Pr. Daniel", "regular", "", "Main Hall", "12 Church St, City", ""),
-        (fridays[2], "central", "Bro. Ravi", "guest", "sample_guest.jpg", "Main Hall", "12 Church St, City", "Visiting speaker"),
-        (fridays[3], "home", "Pr. John", "regular", "", "Smith Family", "7 Oak Avenue, City", ""),
-        (fridays[4], "home", "Pr. Daniel", "regular", "", "Kumar Family", "22 Park Road, City", ""),
-        (fridays[5], "central", "Pr. John", "regular", "", "Main Hall", "12 Church St, City", ""),
-        (fridays[6], "central", "Pr. Daniel", "regular", "", "Main Hall", "12 Church St, City", ""),
-        (fridays[7], "home", "Pr. John", "regular", "", "Thomas Family", "3 Lake View, City", ""),
+        (fridays[0], "central", "default",   "6:45 PM", "Pr. Maniram",            "", "Bethel of Brandon", "2106 Lithia Pinecrest Rd, Valrico FL", "Potluck Follows",            "", ""),
+        (fridays[1], "central", "default",   "6:45 PM", "Pr. Daniel",             "", "Bethel of Brandon", "2106 Lithia Pinecrest Rd, Valrico FL", "Potluck Follows",            "", ""),
+        (fridays[2], "central", "autumn",    "6:45 PM", "Pr. Maniram",            "", "Bethel of Brandon", "2106 Lithia Pinecrest Rd, Valrico FL", "Thanksgiving Potluck follows", "", ""),
+        (fridays[3], "home",    "default",   "6:45 PM", "",                       "Vishal and Prathyusha's Home", "", "11614 Winterset Cove Dr, Riverview", "Potluck Follows",            "", ""),
+        (fridays[4], "home",    "default",   "6:45 PM", "",                       "Kumar Family",                 "", "22 Park Road, City",                  "Potluck Follows",            "", ""),
+        (fridays[5], "central", "christmas", "6:45 PM", "Dr. James Elisha Taneti", "", "Bethel of Brandon", "2106 Lithia Pinecrest Rd, Valrico FL", "Potluck Follows",            "", "Children's Program"),
+        (fridays[6], "central", "winter",    "6:45 PM", "",                       "", "Bethel of Brandon", "2106 Lithia Pinecrest Rd, Valrico FL", "Potluck Follows",            "", ""),
+        (fridays[7], "home",    "default",   "6:45 PM", "",                       "Thomas Family",                "", "3 Lake View, City",                   "Potluck Follows",            "", ""),
     ]
     for r in rows:
         ws.append(r)
@@ -59,59 +70,36 @@ def make_sample_schedule(path: Path) -> None:
     print(f"wrote {path}")
 
 
-def _placeholder_template(path: Path, label: str, color: tuple[int, int, int]) -> None:
+def _placeholder_template(path: Path, theme: str, spec: dict) -> None:
     if path.exists():
         print(f"skip (exists): {path}")
         return
-    img = Image.new("RGB", config.CANVAS_SIZE, color)
+    img = Image.new("RGB", config.CANVAS_SIZE, spec["bg"])
     draw = ImageDraw.Draw(img)
     try:
-        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 72)
+        title = ImageFont.truetype("DejaVuSans-Bold.ttf", 96)
     except OSError:
-        font = ImageFont.load_default(size=72)
-    draw.text((540, 200), "PRAYER GATHERING", font=font, fill="#FFFFFF", anchor="mm")
+        title = ImageFont.load_default(size=96)
     try:
-        small = ImageFont.truetype("DejaVuSans.ttf", 36)
+        small = ImageFont.truetype("DejaVuSans.ttf", 32)
     except OSError:
-        small = ImageFont.load_default(size=36)
-    draw.text((540, 300), f"[{label} placeholder]", font=small, fill="#FFFFFF", anchor="mm")
+        small = ImageFont.load_default(size=32)
+    draw.text((540, 320), spec["label"], font=title, fill=spec["fg"], anchor="mm")
+    draw.text((540, 420), f"[{theme} theme placeholder]", font=small, fill=spec["fg"], anchor="mm")
+    draw.text((540, 1200), "TELUGU FELLOWSHIP OF TAMPA", font=small, fill=spec["fg"], anchor="mm")
     path.parent.mkdir(parents=True, exist_ok=True)
     img.save(path)
     print(f"wrote {path}")
 
 
 def make_placeholder_templates() -> None:
-    palette = {
-        "central_regular": (30, 58, 95),
-        "central_guest": (30, 58, 95),
-        "home_regular": (60, 40, 90),
-        "home_guest": (60, 40, 90),
-    }
-    for key, color in palette.items():
-        _placeholder_template(config.TEMPLATES_DIR / f"{key}.png", key, color)
-
-
-def make_sample_speaker(path: Path) -> None:
-    if path.exists():
-        print(f"skip (exists): {path}")
-        return
-    img = Image.new("RGB", (600, 600), (200, 200, 200))
-    draw = ImageDraw.Draw(img)
-    draw.ellipse((100, 100, 500, 500), fill=(120, 120, 120))
-    try:
-        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 96)
-    except OSError:
-        font = ImageFont.load_default(size=96)
-    draw.text((300, 300), "BR", font=font, fill="#FFFFFF", anchor="mm")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(path, format="JPEG")
-    print(f"wrote {path}")
+    for theme, spec in THEME_PLACEHOLDERS.items():
+        _placeholder_template(config.TEMPLATES_DIR / f"{theme}.png", theme, spec)
 
 
 def main() -> int:
     make_sample_schedule(config.DATA_FILE)
     make_placeholder_templates()
-    make_sample_speaker(config.SPEAKERS_DIR / "sample_guest.jpg")
     return 0
 
 

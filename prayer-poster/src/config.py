@@ -1,57 +1,77 @@
-"""Layout coordinates and typography per template.
+"""Layout coordinates and typography per seasonal template.
 
-Every template (central_regular, central_guest, home_regular, home_guest) has
-its own entry. Coordinates are in pixels on a 1080x1350 canvas. Adjust these
-once after the real background templates are dropped in /templates/.
+Title art ("Friday Fellowship"), brand logo, and decorative elements are baked
+into each template PNG by the designer. The renderer overlays only dynamic
+fields: Bible verse, date, time, speaker (optional), host name (home only),
+venue, address, and footer.
+
+Add a new theme by:
+  1. dropping templates/<theme>.png  (1080 x 1350)
+  2. adding an entry below with x/y/font/size/color for each dynamic field
 """
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
 TEMPLATES_DIR = ROOT / "templates"
-SPEAKERS_DIR = ROOT / "speakers"
 FONTS_DIR = ROOT / "fonts"
 POSTERS_DIR = ROOT / "posters"
 DATA_FILE = ROOT / "data" / "schedule.xlsx"
+VERSES_FILE = ROOT / "data" / "verses.json"
 
 CANVAS_SIZE = (1080, 1350)
 
-DEFAULT_FONT = "Inter-Bold.ttf"
-DEFAULT_FONT_REGULAR = "Inter-Regular.ttf"
+FONT_BOLD = "Inter-Bold.ttf"
+FONT_REGULAR = "Inter-Regular.ttf"
+FONT_ITALIC = "Inter-Italic.ttf"
 
+KNOWN_THEMES = {"default", "autumn", "christmas", "winter"}
+
+# Each theme's layout. `verse` and `verse_ref` are the top-of-poster Bible
+# verse + reference. `host` is only rendered for home fellowships.
 LAYOUTS = {
-    "central_regular": {
-        "template": "central_regular.png",
-        "date": {"xy": (540, 520), "font": DEFAULT_FONT, "size": 56, "color": "#FFFFFF", "anchor": "mm"},
-        "speaker": {"xy": (540, 820), "font": DEFAULT_FONT, "size": 64, "color": "#FFD54A", "anchor": "mm"},
-        "venue": {"xy": (540, 1040), "font": DEFAULT_FONT_REGULAR, "size": 40, "color": "#FFFFFF", "anchor": "mm"},
-        "address": {"xy": (540, 1110), "font": DEFAULT_FONT_REGULAR, "size": 32, "color": "#DDDDDD", "anchor": "mm", "wrap": 40},
+    "default": {
+        "template": "default.png",
+        "verse":      {"xy": (540, 90),   "font": FONT_ITALIC,  "size": 28, "color": "#1F3A6B", "anchor": "mm", "wrap": 60},
+        "verse_ref":  {"xy": (540, 130),  "font": FONT_ITALIC,  "size": 26, "color": "#1F3A6B", "anchor": "mm"},
+        "date_time":  {"xy": (540, 800),  "font": FONT_BOLD,    "size": 56, "color": "#1F3A6B", "anchor": "mm"},
+        "speaker":    {"xy": (540, 880),  "font": FONT_BOLD,    "size": 40, "color": "#1F3A6B", "anchor": "mm"},
+        "host":       {"xy": (540, 950),  "font": FONT_BOLD,    "size": 36, "color": "#1F3A6B", "anchor": "mm"},
+        "venue":      {"xy": (540, 1010), "font": FONT_REGULAR, "size": 32, "color": "#333333", "anchor": "mm"},
+        "address":    {"xy": (540, 1060), "font": FONT_REGULAR, "size": 30, "color": "#333333", "anchor": "mm", "wrap": 40},
+        "footer":     {"xy": (540, 1280), "font": FONT_ITALIC,  "size": 28, "color": "#1F3A6B", "anchor": "mm"},
     },
-    "central_guest": {
-        "template": "central_guest.png",
-        "photo_box": (390, 420, 690, 720),
-        "date": {"xy": (540, 820), "font": DEFAULT_FONT, "size": 48, "color": "#FFFFFF", "anchor": "mm"},
-        "speaker": {"xy": (540, 900), "font": DEFAULT_FONT, "size": 56, "color": "#FFD54A", "anchor": "mm"},
-        "venue": {"xy": (540, 1080), "font": DEFAULT_FONT_REGULAR, "size": 36, "color": "#FFFFFF", "anchor": "mm"},
-        "address": {"xy": (540, 1140), "font": DEFAULT_FONT_REGULAR, "size": 28, "color": "#DDDDDD", "anchor": "mm", "wrap": 40},
+    "autumn": {
+        "template": "autumn.png",
+        "verse":      {"xy": (540, 100),  "font": FONT_ITALIC,  "size": 28, "color": "#5A2E0E", "anchor": "mm", "wrap": 60},
+        "verse_ref":  {"xy": (540, 140),  "font": FONT_ITALIC,  "size": 26, "color": "#5A2E0E", "anchor": "mm"},
+        "date_time":  {"xy": (540, 600),  "font": FONT_BOLD,    "size": 52, "color": "#3A1F0E", "anchor": "mm"},
+        "speaker":    {"xy": (540, 720),  "font": FONT_BOLD,    "size": 56, "color": "#5A2E0E", "anchor": "mm"},
+        "host":       {"xy": (540, 800),  "font": FONT_BOLD,    "size": 44, "color": "#5A2E0E", "anchor": "mm"},
+        "venue":      {"xy": (540, 880),  "font": FONT_REGULAR, "size": 36, "color": "#3A1F0E", "anchor": "mm"},
+        "address":    {"xy": (540, 950),  "font": FONT_REGULAR, "size": 32, "color": "#3A1F0E", "anchor": "mm", "wrap": 40},
+        "footer":     {"xy": (540, 1290), "font": FONT_ITALIC,  "size": 30, "color": "#9A2E0E", "anchor": "mm"},
     },
-    "home_regular": {
-        "template": "home_regular.png",
-        "date": {"xy": (540, 520), "font": DEFAULT_FONT, "size": 56, "color": "#FFFFFF", "anchor": "mm"},
-        "speaker": {"xy": (540, 780), "font": DEFAULT_FONT, "size": 60, "color": "#FFD54A", "anchor": "mm"},
-        "venue": {"xy": (540, 980), "font": DEFAULT_FONT, "size": 44, "color": "#FFFFFF", "anchor": "mm"},
-        "address": {"xy": (540, 1070), "font": DEFAULT_FONT_REGULAR, "size": 32, "color": "#DDDDDD", "anchor": "mm", "wrap": 40},
+    "christmas": {
+        "template": "christmas.png",
+        "verse":      {"xy": (540, 90),   "font": FONT_ITALIC,  "size": 28, "color": "#FFD54A", "anchor": "mm", "wrap": 60},
+        "verse_ref":  {"xy": (540, 130),  "font": FONT_ITALIC,  "size": 26, "color": "#FFD54A", "anchor": "mm"},
+        "date_time":  {"xy": (540, 600),  "font": FONT_BOLD,    "size": 56, "color": "#B22222", "anchor": "mm"},
+        "speaker":    {"xy": (540, 740),  "font": FONT_BOLD,    "size": 50, "color": "#1B7F3F", "anchor": "mm"},
+        "host":       {"xy": (540, 820),  "font": FONT_BOLD,    "size": 44, "color": "#1B7F3F", "anchor": "mm"},
+        "venue":      {"xy": (540, 900),  "font": FONT_REGULAR, "size": 38, "color": "#FFFFFF", "anchor": "mm"},
+        "address":    {"xy": (540, 970),  "font": FONT_REGULAR, "size": 32, "color": "#FFFFFF", "anchor": "mm", "wrap": 40},
+        "footer":     {"xy": (540, 1290), "font": FONT_ITALIC,  "size": 30, "color": "#FFD54A", "anchor": "mm"},
     },
-    "home_guest": {
-        "template": "home_guest.png",
-        "photo_box": (390, 360, 690, 660),
-        "date": {"xy": (540, 760), "font": DEFAULT_FONT, "size": 44, "color": "#FFFFFF", "anchor": "mm"},
-        "speaker": {"xy": (540, 840), "font": DEFAULT_FONT, "size": 52, "color": "#FFD54A", "anchor": "mm"},
-        "venue": {"xy": (540, 1020), "font": DEFAULT_FONT, "size": 40, "color": "#FFFFFF", "anchor": "mm"},
-        "address": {"xy": (540, 1090), "font": DEFAULT_FONT_REGULAR, "size": 28, "color": "#DDDDDD", "anchor": "mm", "wrap": 40},
+    "winter": {
+        "template": "winter.png",
+        "verse":      {"xy": (540, 90),   "font": FONT_ITALIC,  "size": 28, "color": "#FFB74D", "anchor": "mm", "wrap": 60},
+        "verse_ref":  {"xy": (540, 130),  "font": FONT_ITALIC,  "size": 26, "color": "#FFB74D", "anchor": "mm"},
+        "date_time":  {"xy": (540, 620),  "font": FONT_BOLD,    "size": 56, "color": "#FFB74D", "anchor": "mm"},
+        "speaker":    {"xy": (540, 740),  "font": FONT_BOLD,    "size": 50, "color": "#FFFFFF", "anchor": "mm"},
+        "host":       {"xy": (540, 820),  "font": FONT_BOLD,    "size": 44, "color": "#FFFFFF", "anchor": "mm"},
+        "venue":      {"xy": (540, 900),  "font": FONT_REGULAR, "size": 38, "color": "#FFFFFF", "anchor": "mm"},
+        "address":    {"xy": (540, 970),  "font": FONT_REGULAR, "size": 32, "color": "#E0E0E0", "anchor": "mm", "wrap": 40},
+        "footer":     {"xy": (540, 1290), "font": FONT_ITALIC,  "size": 30, "color": "#FFB74D", "anchor": "mm"},
     },
 }
-
-
-def layout_key(type_: str, speaker_kind: str) -> str:
-    return f"{type_}_{speaker_kind}"

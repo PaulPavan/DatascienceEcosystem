@@ -1,4 +1,4 @@
-"""Render a poster by overlaying schedule data onto a PNG template."""
+"""Render a poster by overlaying schedule data onto a themed PNG template."""
 from __future__ import annotations
 
 import textwrap
@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from . import config
 from .schedule import ScheduleEntry
+from .verses import Verse, load_verses, pick_verse
 
 
 def _load_font(name: str, size: int) -> ImageFont.FreeTypeFont:
@@ -34,31 +35,25 @@ def _draw_text(draw: ImageDraw.ImageDraw, text: str, spec: dict) -> None:
     )
 
 
-def _circular_photo(photo_path: Path, box: tuple[int, int, int, int]) -> tuple[Image.Image, Image.Image]:
-    x0, y0, x1, y1 = box
-    size = (x1 - x0, y1 - y0)
-    photo = Image.open(photo_path).convert("RGBA")
-
-    src_w, src_h = photo.size
-    scale = max(size[0] / src_w, size[1] / src_h)
-    new_size = (int(src_w * scale), int(src_h * scale))
-    photo = photo.resize(new_size, Image.LANCZOS)
-    left = (photo.width - size[0]) // 2
-    top = (photo.height - size[1]) // 2
-    photo = photo.crop((left, top, left + size[0], top + size[1]))
-
-    mask = Image.new("L", size, 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, size[0], size[1]), fill=255)
-    return photo, mask
-
-
 def _format_date(d) -> str:
-    return d.strftime("%A, %d %B %Y")
+    day = d.day
+    suffix = "th" if 11 <= day % 100 <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
+    return d.strftime(f"%B {day}{suffix}")
+
+
+def _venue_for(entry: ScheduleEntry) -> str:
+    if entry.venue_name:
+        return entry.venue_name
+    return "" if entry.type == "home" else "Bethel of Brandon"
 
 
 def render(entry: ScheduleEntry, output_path: Path) -> Path:
-    key = entry.layout_key
-    layout = config.LAYOUTS[key]
+    if entry.theme not in config.LAYOUTS:
+        raise ValueError(
+            f"Unknown theme {entry.theme!r}. Add it to LAYOUTS in src/config.py and "
+            f"drop templates/{entry.theme}.png. Known: {sorted(config.LAYOUTS)}"
+        )
+    layout = config.LAYOUTS[entry.theme]
     template_path = config.TEMPLATES_DIR / layout["template"]
     if not template_path.exists():
         raise FileNotFoundError(
@@ -68,25 +63,29 @@ def render(entry: ScheduleEntry, output_path: Path) -> Path:
     canvas = Image.open(template_path).convert("RGBA")
     if canvas.size != config.CANVAS_SIZE:
         canvas = canvas.resize(config.CANVAS_SIZE, Image.LANCZOS)
-
-    if entry.speaker_kind == "guest":
-        if not entry.speaker_photo:
-            raise ValueError(
-                f"Guest speaker {entry.speaker_name} on {entry.date} needs speaker_photo in schedule.xlsx"
-            )
-        photo_path = config.SPEAKERS_DIR / entry.speaker_photo
-        if not photo_path.exists():
-            raise FileNotFoundError(
-                f"Speaker photo missing: {photo_path}. Add it to speakers/."
-            )
-        photo, mask = _circular_photo(photo_path, layout["photo_box"])
-        canvas.paste(photo, (layout["photo_box"][0], layout["photo_box"][1]), mask)
-
     draw = ImageDraw.Draw(canvas)
-    _draw_text(draw, _format_date(entry.date), layout["date"])
-    _draw_text(draw, entry.speaker_name, layout["speaker"])
-    _draw_text(draw, entry.venue_name, layout["venue"])
+
+    verse: Verse | None = pick_verse(
+        load_verses(config.VERSES_FILE),
+        entry.date,
+        override_index=entry.verse_index,
+    )
+    if verse:
+        _draw_text(draw, f'"{verse.text}"', layout["verse"])
+        _draw_text(draw, verse.reference, layout["verse_ref"])
+
+    date_time = _format_date(entry.date)
+    if entry.time:
+        date_time = f"{date_time}  |  {entry.time}"
+    _draw_text(draw, date_time, layout["date_time"])
+
+    if entry.speaker_name:
+        _draw_text(draw, f"Speaker: {entry.speaker_name}", layout["speaker"])
+    if entry.host_name and entry.type == "home":
+        _draw_text(draw, entry.host_name, layout["host"])
+    _draw_text(draw, _venue_for(entry), layout["venue"])
     _draw_text(draw, entry.address, layout["address"])
+    _draw_text(draw, entry.footer_text, layout["footer"])
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     canvas.convert("RGB").save(output_path, format="PNG", optimize=True)

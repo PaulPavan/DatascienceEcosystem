@@ -6,21 +6,16 @@ from openpyxl import Workbook
 from src.schedule import load_schedule, next_friday_entry, pick_entry
 
 
+HEADER = [
+    "date", "type", "theme", "time", "speaker_name", "host_name",
+    "venue_name", "address", "footer_text", "verse_index", "notes",
+]
+
+
 def _write_xlsx(path: Path, rows: list[tuple]) -> None:
     wb = Workbook()
     ws = wb.active
-    ws.append(
-        [
-            "date",
-            "type",
-            "speaker_name",
-            "speaker_kind",
-            "speaker_photo",
-            "venue_name",
-            "address",
-            "notes",
-        ]
-    )
+    ws.append(HEADER)
     for r in rows:
         ws.append(r)
     wb.save(path)
@@ -31,36 +26,39 @@ def test_next_friday_picks_upcoming_row(tmp_path):
     _write_xlsx(
         xlsx,
         [
-            (date(2026, 4, 24), "central", "Pr. John", "regular", "", "Main Hall", "12 Church St", ""),
-            (date(2026, 5, 1), "home", "Bro. Ravi", "guest", "ravi.jpg", "Kumar Family", "22 Park Rd", ""),
+            (date(2026, 4, 24), "central", "autumn", "6:45 PM", "Pr. Maniram", "",
+             "Bethel of Brandon", "2106 Lithia Pinecrest Rd", "Potluck Follows", "", ""),
+            (date(2026, 5, 1),  "home",    "default", "6:45 PM", "", "Kumar Family",
+             "", "22 Park Rd", "Potluck Follows", "", ""),
         ],
     )
     entries = load_schedule(xlsx)
-    # Wednesday before Fri Apr 24 2026
     entry = next_friday_entry(entries, today=date(2026, 4, 22))
     assert entry.date == date(2026, 4, 24)
-    assert entry.layout_key == "central_regular"
+    assert entry.theme == "autumn"
+    assert entry.type == "central"
 
 
-def test_guest_entry_has_photo(tmp_path):
+def test_home_entry_keeps_host(tmp_path):
     xlsx = tmp_path / "schedule.xlsx"
     _write_xlsx(
         xlsx,
-        [
-            (date(2026, 5, 1), "home", "Bro. Ravi", "guest", "ravi.jpg", "Kumar Family", "22 Park Rd", ""),
-        ],
+        [(date(2026, 5, 1), "home", "default", "6:45 PM", "", "Vishal and Prathyusha's Home",
+          "", "11614 Winterset Cove Dr, Riverview", "Potluck Follows", "", "")],
     )
     entries = load_schedule(xlsx)
     entry = pick_entry(entries, date(2026, 5, 1))
-    assert entry.layout_key == "home_guest"
-    assert entry.speaker_photo == "ravi.jpg"
+    assert entry.type == "home"
+    assert entry.host_name == "Vishal and Prathyusha's Home"
+    assert entry.speaker_name == ""
 
 
 def test_missing_row_raises(tmp_path):
     xlsx = tmp_path / "schedule.xlsx"
     _write_xlsx(
         xlsx,
-        [(date(2026, 4, 24), "central", "Pr. John", "regular", "", "Main Hall", "12 Church St", "")],
+        [(date(2026, 4, 24), "central", "default", "6:45 PM", "Pr. Maniram", "",
+          "Bethel of Brandon", "2106 Lithia Pinecrest Rd", "Potluck Follows", "", "")],
     )
     entries = load_schedule(xlsx)
     try:
